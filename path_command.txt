@@ -1,0 +1,3 @@
+/mnt/c/Users/15909/Desktop/werss/we-mp-rss-main/.venv/Scripts/python.exe main.py fetch
+
+/mnt/c/Users/15909/Desktop/werss/we-mp-rss-main/.venv/Scripts/python.exe main.py report

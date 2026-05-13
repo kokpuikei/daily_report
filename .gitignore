@@ -1,0 +1,25 @@
+# Python编译文件
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# 数据库文件
+data/
+*.db
+
+# 日志文件
+logs/
+*.log
+
+# 虚拟环境
+venv/
+.env/
+.venv/
+
+# 配置文件（可选，如需提交请删除此行）
+# config.yaml
+
+# 其他
+.DS_Store
+Thumbs.db

@@ -1,0 +1,91 @@
+accounts:
+  politics:
+    - name: "紫京讲谈"
+      feed_url: "http://127.0.0.1:8001/feed/MP_WXS_3898221321.rss"
+      enabled: true
+
+    - name: "大湾区评论"
+      feed_url: "http://127.0.0.1:8001/feed/MP_WXS_3881524286.rss"
+      enabled: true
+
+  finance:
+    - name: "中金点睛"
+      feed_url: "http://127.0.0.1:8001/feed/MP_WXS_3270332840.rss"
+      enabled: true
+
+    - name: "Barrons巴伦"
+      feed_url: "http://127.0.0.1:8001/feed/MP_WXS_3932645244.rss"
+      enabled: true
+
+    - name: "36氪未来消费"
+      feed_url: "http://127.0.0.1:8001/feed/MP_WXS_3234603397.rss"
+      enabled: true
+
+  culture:
+    - name: "澎湃思想市场"
+      feed_url: "http://127.0.0.1:8001/feed/MP_WXS_3587489630.rss"
+      enabled: true
+
+    - name: "界面文化"
+      feed_url: "http://127.0.0.1:8001/feed/MP_WXS_3277521174.rss"
+      enabled: true
+
+  technology:
+    - name: "无线深海"
+      feed_url: "http://127.0.0.1:8001/feed/MP_WXS_3577389258.rss"
+      enabled: true
+
+    - name: "36氪Pro"
+      feed_url: "http://127.0.0.1:8001/feed/MP_WXS_3519073339.rss"
+      enabled: true
+
+    - name: "智能涌现"
+      feed_url: "http://127.0.0.1:8001/feed/MP_WXS_3900464567.rss"
+      enabled: true
+
+  lifestyle:
+    - name: "零度往上"
+      feed_url: "http://127.0.0.1:8001/feed/MP_WXS_3096382710.rss"
+      enabled: true
+
+    - name: "三联生活周刊"
+      feed_url: "http://127.0.0.1:8001/feed/MP_WXS_1791575621.rss"
+      enabled: true
+
+    - name: "青年志Youthology"
+      feed_url: "http://127.0.0.1:8001/feed/MP_WXS_3098664225.rss"
+      enabled: true
+
+# SMTP 邮件服务器配置，用于发送每日简报邮件
+smtp:
+  enabled: true
+  host: "smtp.163.com"
+  port: 465
+  use_tls: false
+  use_ssl: true
+
+  sender_email: "15909629923@163.com"
+  sender_password: "YPdhEbZi4A6si2Fu"
+
+  recipient_email: "lpyneil@126.com"
+
+  email:
+    subject_prefix: "【每日简报】"
+    from_name: "Daily Briefing Agent"
+
+# Ollama AI 服务配置，用于文章摘要生成
+ollama:
+  host: "http://localhost:11434"  # Ollama 服务地址
+  model: "qwen2.5:7b"             # 使用的模型名称
+  timeout: 120                     # 请求超时时间（秒）
+
+database:
+  path: "data/daily_briefing.db"
+
+logging:
+  level: "INFO"
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
+  file: "logs/daily_briefing.log"
+
+summary:
+  force_regenerate: true
