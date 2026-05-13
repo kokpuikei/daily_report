@@ -1,33 +1,29 @@
 import logging
-import importlib
+import requests
+import json
 from typing import List, Dict, Any
 from database import Database
 
-print("SUMMARIZER V2 LOADED")
+print("SUMMARIZER V2 LOADED - Using DeepSeek API")
 
 logger = logging.getLogger(__name__)
 
-# 动态导入 ollama，避免 IDE 静态分析报错
-try:
-    ollama = importlib.import_module("ollama")
-    OLLAMA_AVAILABLE = True
-except ImportError:
-    ollama = None
-    OLLAMA_AVAILABLE = False
-    logger.warning("ollama module not available, will use simple summary fallback")
-
 
 class Summarizer:
-    """摘要生成模块 - 支持重点新闻和普通新闻摘要"""
+    """摘要生成模块 - 支持DeepSeek云端API调用"""
 
     def __init__(self, config: Dict[str, Any], database: Database):
         self.config = config
         self.database = database
 
-        self.ollama_config = config.get("ollama", {})
-        self.model = self.ollama_config.get("model", "qwen2.5:7b")
-        self.host = self.ollama_config.get("host", "http://localhost:11434")
-        self.timeout = self.ollama_config.get("timeout", 120)
+        self.deepseek_config = config.get("deepseek", {})
+        self.api_key = self.deepseek_config.get("api_key", "")
+        self.model = self.deepseek_config.get("model", "deepseek-chat")
+        self.api_url = self.deepseek_config.get("api_url", "https://api.deepseek.com/v1/chat/completions")
+        self.timeout = self.deepseek_config.get("timeout", 60)
+        
+        self.use_deepseek = bool(self.api_key)
+        logger.info(f"DeepSeek API enabled: {self.use_deepseek}")
 
     def _simple_summary(self, title: str, content: str, is_breaking: bool = False) -> str:
         """
@@ -51,11 +47,54 @@ class Summarizer:
 
         return text.strip()
 
+    def _call_deepseek(self, prompt: str, max_tokens: int = 150) -> str:
+        """
+        调用DeepSeek API
+        """
+        if not self.use_deepseek:
+            return ""
+
+        headers = {
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {self.api_key}"
+        }
+
+        data = {
+            "model": self.model,
+            "messages": [
+                {
+                    "role": "user",
+                    "content": prompt
+                }
+            ],
+            "temperature": 0.3,
+            "max_tokens": max_tokens
+        }
+
+        try:
+            response = requests.post(
+                self.api_url,
+                headers=headers,
+                data=json.dumps(data),
+                timeout=self.timeout
+            )
+
+            if response.status_code == 200:
+                result = response.json()
+                return result["choices"][0]["message"]["content"].strip()
+            else:
+                logger.error(f"DeepSeek API error: {response.status_code} - {response.text}")
+                return ""
+
+        except Exception as e:
+            logger.error(f"Failed to call DeepSeek API: {e}")
+            return ""
+
     def generate_summary(self, title: str, content: str, is_breaking: bool = False) -> str:
         """
         生成摘要
         """
-        if not OLLAMA_AVAILABLE:
+        if not self.use_deepseek:
             return self._simple_summary(title, content, is_breaking)
 
         if is_breaking:
@@ -96,41 +135,23 @@ class Summarizer:
 {content[:1000]}
 """
 
-        try:
-            logger.info(f"Using model: {self.model}")
-
-            response = ollama.chat(
-                model=self.model,
-                messages=[
-                    {
-                        "role": "user",
-                        "content": prompt
-                    }
-                ],
-                options={
-                    "temperature": 0.3,
-                    "num_predict": 150
-                }
-            )
-
-            summary = response["message"]["content"].strip()
-
-            summary = summary.replace("【一句话结论】", "")
-            summary = summary.replace("【为什么重要】", "")
-            summary = summary.replace("一句话结论：", "")
-            summary = summary.replace("为什么重要：", "")
-
-            return summary.strip()
-
-        except Exception as e:
-            logger.error(f"Failed to generate summary: {e}")
+        summary = self._call_deepseek(prompt, max_tokens=150)
+        
+        if not summary:
             return self._simple_summary(title, content, is_breaking)
+
+        summary = summary.replace("【一句话结论】", "")
+        summary = summary.replace("【为什么重要】", "")
+        summary = summary.replace("一句话结论：", "")
+        summary = summary.replace("为什么重要：", "")
+
+        return summary.strip()
 
     def generate_impact_analysis(self, title: str, content: str) -> str:
         """
         生成影响分析（用于头条）
         """
-        if not OLLAMA_AVAILABLE:
+        if not self.use_deepseek:
             return "该事件可能产生多方面影响，值得关注。"
 
         prompt = f"""请分析以下新闻可能产生的影响：
@@ -149,22 +170,12 @@ class Summarizer:
 {content[:2000]}
 """
 
-        try:
-            response = ollama.chat(
-                model=self.model,
-                messages=[
-                    {
-                        "role": "user",
-                        "content": prompt
-                    }
-                ]
-            )
-
-            return response["message"]["content"].strip()
-
-        except Exception as e:
-            logger.error(f"Failed to generate impact analysis: {e}")
+        result = self._call_deepseek(prompt, max_tokens=200)
+        
+        if not result:
             return "该事件可能产生多方面影响，值得关注。"
+
+        return result.strip()
 
     def generate_keywords(self, articles: List[Dict[str, Any]], top_n: int = 3) -> List[str]:
         """
@@ -214,7 +225,7 @@ class Summarizer:
         """
         生成今日一句
         """
-        if not OLLAMA_AVAILABLE:
+        if not self.use_deepseek:
             return "今日新闻精彩纷呈"
 
         text = ""
@@ -237,22 +248,12 @@ class Summarizer:
 {text}
 """
 
-        try:
-            response = ollama.chat(
-                model=self.model,
-                messages=[
-                    {
-                        "role": "user",
-                        "content": prompt
-                    }
-                ]
-            )
-
-            return response["message"]["content"].strip()
-
-        except Exception as e:
-            logger.error(f"Failed to generate today sentence: {e}")
+        result = self._call_deepseek(prompt, max_tokens=100)
+        
+        if not result:
             return "今日新闻精彩纷呈"
+
+        return result.strip()
 
     def summarize_articles(self, articles: List[Dict[str, Any]], is_breaking: bool = False) -> List[Dict[str, Any]]:
         """
@@ -272,7 +273,6 @@ class Summarizer:
             article_id = article.get("id", "N/A")
             old_summary = article.get("summary", "")
 
-            # 核心修复：允许强制重生成
             if force_regenerate or not old_summary:
                 logger.info(f"Generating NEW summary for article {article_id}")
 

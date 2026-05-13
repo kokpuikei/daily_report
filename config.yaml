@@ -73,11 +73,12 @@ smtp:
     subject_prefix: "【每日简报】"
     from_name: "Daily Briefing Agent"
 
-# Ollama AI 服务配置，用于文章摘要生成
-ollama:
-  host: "http://localhost:11434"  # Ollama 服务地址
-  model: "qwen2.5:7b"             # 使用的模型名称
-  timeout: 120                     # 请求超时时间（秒）
+# DeepSeek AI 服务配置，用于文章摘要生成
+deepseek:
+  api_key: ""                      # 请在此处填入您的 DeepSeek API Key
+  model: "deepseek-chat"           # 使用的模型名称
+  api_url: "https://api.deepseek.com/v1/chat/completions"  # API地址
+  timeout: 60                      # 请求超时时间（秒）
 
 database:
   path: "data/daily_briefing.db"
