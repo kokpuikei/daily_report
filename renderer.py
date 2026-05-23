@@ -162,7 +162,7 @@ class HTMLRenderer:
             box-sizing: border-box;
         }}
         body {{
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+            font-family: "SimSun", "宋体", "Noto Serif CJK SC", serif;
             max-width: 600px;
             margin: 0 auto;
             padding: 16px;
