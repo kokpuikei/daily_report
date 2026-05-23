@@ -4,26 +4,26 @@ import json
 from typing import List, Dict, Any
 from database import Database
 
-print("SUMMARIZER V2 LOADED - Using DeepSeek API")
+print("SUMMARIZER V2 LOADED - Using Ollama local API")
 
 logger = logging.getLogger(__name__)
 
 
 class Summarizer:
-    """摘要生成模块 - 支持DeepSeek云端API调用"""
+    """摘要生成模块 - 支持本地Ollama API调用"""
 
     def __init__(self, config: Dict[str, Any], database: Database):
         self.config = config
         self.database = database
 
-        self.deepseek_config = config.get("deepseek", {})
-        self.api_key = self.deepseek_config.get("api_key", "")
-        self.model = self.deepseek_config.get("model", "deepseek-chat")
-        self.api_url = self.deepseek_config.get("api_url", "https://api.deepseek.com/v1/chat/completions")
-        self.timeout = self.deepseek_config.get("timeout", 60)
-        
-        self.use_deepseek = bool(self.api_key)
-        logger.info(f"DeepSeek API enabled: {self.use_deepseek}")
+        self.llm_config = config.get("deepseek", {})
+        self.api_key = self.llm_config.get("api_key", "")
+        self.model = self.llm_config.get("model", "qwen")
+        self.api_url = self.llm_config.get("api_url", "http://localhost:11434/v1/chat/completions")
+        self.timeout = self.llm_config.get("timeout", 60)
+
+        self.use_llm = bool(self.api_url)
+        logger.info(f"LLM API enabled: {self.use_llm} (model: {self.model})")
 
     def _simple_summary(self, title: str, content: str, is_breaking: bool = False) -> str:
         """
@@ -51,13 +51,12 @@ class Summarizer:
         """
         调用DeepSeek API
         """
-        if not self.use_deepseek:
+        if not self.use_llm:
             return ""
 
-        headers = {
-            "Content-Type": "application/json",
-            "Authorization": f"Bearer {self.api_key}"
-        }
+        headers = {"Content-Type": "application/json"}
+        if self.api_key:
+            headers["Authorization"] = f"Bearer {self.api_key}"
 
         data = {
             "model": self.model,
@@ -94,7 +93,7 @@ class Summarizer:
         """
         生成摘要
         """
-        if not self.use_deepseek:
+        if not self.use_llm:
             return self._simple_summary(title, content, is_breaking)
 
         if is_breaking:
@@ -151,7 +150,7 @@ class Summarizer:
         """
         生成影响分析（用于头条）
         """
-        if not self.use_deepseek:
+        if not self.use_llm:
             return "该事件可能产生多方面影响，值得关注。"
 
         prompt = f"""请分析以下新闻可能产生的影响：
@@ -225,7 +224,7 @@ class Summarizer:
         """
         生成今日一句
         """
-        if not self.use_deepseek:
+        if not self.use_llm:
             return "今日新闻精彩纷呈"
 
         text = ""
