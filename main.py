@@ -163,7 +163,8 @@ class DailyBriefingAgent:
 
             selected_articles = self.selector.select_all_top_articles(
                 start_datetime,
-                end_datetime
+                end_datetime,
+                report_date
             )
 
             total_articles = sum(

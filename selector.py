@@ -78,60 +78,123 @@ class ArticleSelector:
         
         return scored
     
-    def select_top_articles_for_category(self, 
+    def select_top_articles_for_category(self,
                                         category: str,
                                         start_date: Optional[Any] = None,
                                         end_date: Optional[Any] = None,
+                                        report_date: Optional[Any] = None,
                                         top_n: int = 3) -> List[Dict[str, Any]]:
         """
-        选择某个栏目的顶级文章
+        选择某个栏目的顶级文章。
+        规则：如果某个公众号在 report_date 当天有更新，必须至少放一篇其当天更新的文章；
+        不足 top_n 时，用该栏目日期范围内的其他文章（含往期）按分数填补。
         :param category: 栏目名称
         :param start_date: 开始日期
         :param end_date: 结束日期
+        :param report_date: 判断"当天"的基准日期，默认取 end_date 或今天
         :param top_n: 选择数量（1条重点 + 2条快讯 = 3条）
         :return: 顶级文章列表
         """
+        from datetime import datetime, date
+
         # 获取该栏目的所有文章
         articles = self.database.get_articles_by_category(category, start_date, end_date)
-        
+
         if not articles:
             logger.info(f"No articles found for category: {category}")
             return []
-        
+
         # 评分和过滤
         scored_articles = self.score_and_filter_articles(articles)
-        
-        # 选择前top_n篇
-        selected = scored_articles[:top_n]
-        
+
+        # 确定 report_date
+        if report_date is None:
+            if end_date is not None:
+                if isinstance(end_date, datetime):
+                    report_date = end_date.date()
+                else:
+                    try:
+                        report_date = datetime.strptime(str(end_date)[:10], '%Y-%m-%d').date()
+                    except (ValueError, TypeError):
+                        report_date = date.today()
+            else:
+                report_date = date.today()
+        elif isinstance(report_date, datetime):
+            report_date = report_date.date()
+
+        # 按公众号分组，收集 report_date 当天更新的文章
+        today_articles_by_account: Dict[str, List[Dict[str, Any]]] = {}
+        for article in scored_articles:
+            pub_time = article.get('pub_time')
+            if not pub_time:
+                continue
+            try:
+                if isinstance(pub_time, str):
+                    pub_datetime = datetime.strptime(pub_time, '%Y-%m-%d %H:%M:%S')
+                elif isinstance(pub_time, datetime):
+                    pub_datetime = pub_time
+                else:
+                    continue
+
+                if pub_datetime.date() == report_date:
+                    account = article.get('account_name')
+                    if account:
+                        today_articles_by_account.setdefault(account, []).append(article)
+            except (ValueError, TypeError):
+                continue
+
+        # 从当天有更新的公众号中各选一篇分数最高的（已按 final_score 降序）
+        selected: List[Dict[str, Any]] = []
+        selected_ids = set()
+        for account, acc_articles in today_articles_by_account.items():
+            top_article = acc_articles[0]
+            selected.append(top_article)
+            selected_ids.add(top_article['id'])
+            logger.info(
+                f"Mandatory pick for {category}/{account} on {report_date}: "
+                f"{top_article['title'][:30]}... (final_score: {top_article.get('final_score', 0)})"
+            )
+
+        # 若不足 top_n，从剩余文章中按分数补充
+        if len(selected) < top_n:
+            remaining = [a for a in scored_articles if a['id'] not in selected_ids]
+            needed = top_n - len(selected)
+            selected.extend(remaining[:needed])
+
         # 标记为已选择
         for article in selected:
             self.database.mark_article_selected(article['id'], True)
-        
-        logger.info(f"Selected {len(selected)} articles for category: {category}")
+
+        logger.info(
+            f"Selected {len(selected)} articles for category: {category} "
+            f"(mandatory today: {len(today_articles_by_account)})"
+        )
         return selected
     
     def select_all_top_articles(self,
                                start_date: Optional[Any] = None,
-                               end_date: Optional[Any] = None) -> Dict[str, List[Dict[str, Any]]]:
+                               end_date: Optional[Any] = None,
+                               report_date: Optional[Any] = None) -> Dict[str, List[Dict[str, Any]]]:
         """
         选择所有栏目的顶级文章
         :param start_date: 开始日期
         :param end_date: 结束日期
+        :param report_date: 判断"当天"的基准日期
         :return: 按栏目组织的顶级文章
         """
         self.database.clear_selection()
-        
+
         results = {}
         for category in self.categories:
             top_articles = self.select_top_articles_for_category(
                 category,
                 start_date,
                 end_date,
+                report_date,
                 top_n=3  # 1条重点 + 2条快讯
             )
             results[category] = top_articles
-        
+
         logger.info("Selected top articles for all categories")
         return results
     
